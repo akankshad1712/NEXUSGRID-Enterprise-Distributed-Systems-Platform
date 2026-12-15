@@ -1,0 +1,36 @@
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: order-service
+          uri: ${ORDER_SERVICE_URL:http://order-service:8081}
+          predicates: [Path=/api/orders/**]
+          filters:
+            - name: CircuitBreaker
+              args: {name: orderService, fallbackUri: "forward:/fallback/orders"}
+        - id: inventory-service
+          uri: ${INVENTORY_SERVICE_URL:http://inventory-service:8082}
+          predicates: [Path=/api/inventory/**]
+          filters:
+            - name: CircuitBreaker
+              args: {name: inventoryService, fallbackUri: "forward:/fallback/inventory"}
+        - id: payment-service
+          uri: ${PAYMENT_SERVICE_URL:http://payment-service:8083}
+          predicates: [Path=/api/payments/**]
+          filters:
+            - name: CircuitBreaker
+              args: {name: paymentService, fallbackUri: "forward:/fallback/payments"}
+        - id: notification-service
+          uri: ${NOTIFICATION_SERVICE_URL:http://notification-service:8084}
+          predicates: [Path=/api/notifications/**]
+          filters:
+            - name: CircuitBreaker
+              args: {name: notificationService, fallbackUri: "forward:/fallback/notifications"}
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://keycloak:8080/realms/nexusgrid}

@@ -1,0 +1,94 @@
+{{/* Generic Deployment + Service for each application service */}}
+{{- $root := . }}
+{{- range $key, $svc := $root.Values.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $svc.name }}
+  namespace: {{ $root.Values.global.namespace }}
+  labels:
+    app: {{ $svc.name }}
+    {{- include "nexusgrid.labels" $root | nindent 4 }}
+spec:
+  replicas: {{ $svc.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $svc.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $svc.name }}
+    spec:
+      containers:
+        - name: {{ $svc.name }}
+          image: {{ $root.Values.global.imageRegistry }}/{{ $svc.name }}:{{ $root.Values.global.imageTag }}
+          ports:
+            - containerPort: {{ $svc.port }}
+          env:
+            - name: KAFKA_BROKER
+              value: {{ $root.Values.global.kafkaBroker | quote }}
+            - name: REDIS_HOST
+              value: {{ $root.Values.global.redisHost | quote }}
+            - name: KEYCLOAK_ISSUER_URI
+              value: {{ $root.Values.global.keycloakIssuerUri | quote }}
+            - name: SECURITY_DISABLED
+              value: "false"
+            {{- if $svc.dbHost }}
+            - name: DB_HOST
+              value: {{ $svc.dbHost | quote }}
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ $root.Values.dbCredentials.existingSecret }}
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: {{ $svc.port }}
+            initialDelaySeconds: {{ $root.Values.probes.initialDelaySeconds }}
+            periodSeconds: {{ $root.Values.probes.periodSeconds }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: {{ $svc.port }}
+            initialDelaySeconds: 40
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $svc.name }}
+  namespace: {{ $root.Values.global.namespace }}
+  labels:
+    app: {{ $svc.name }}
+spec:
+  selector:
+    app: {{ $svc.name }}
+  ports:
+    - port: {{ $svc.port }}
+      targetPort: {{ $svc.port }}
+{{- if $svc.hpa.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $svc.name }}-hpa
+  namespace: {{ $root.Values.global.namespace }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $svc.name }}
+  minReplicas: {{ $svc.hpa.minReplicas }}
+  maxReplicas: {{ $svc.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $svc.hpa.cpuTargetPercent }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,92 @@
+groups:
+  - name: nexusgrid.service_health
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is DOWN"
+          description: "{{ $labels.job }} has been unreachable for more than 1 minute."
+
+      - alert: HighErrorRate
+        expr: >
+          rate(http_server_requests_seconds_count{status=~"5.."}[5m])
+          / rate(http_server_requests_seconds_count[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate on {{ $labels.application }}"
+          description: "Error rate > 5% for 2 minutes on {{ $labels.uri }}"
+
+      - alert: SlowResponses
+        expr: >
+          histogram_quantile(0.95,
+            rate(http_server_requests_seconds_bucket[5m])) > 1.0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow P95 response on {{ $labels.application }}"
+          description: "P95 latency > 1s for 3 minutes"
+
+  - name: nexusgrid.outbox
+    rules:
+      - alert: OutboxBacklogHigh
+        expr: nexusgrid_outbox_pending > 100
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox backlog growing"
+          description: "More than 100 unpublished outbox events for 2 minutes. Publisher may be stuck."
+
+      - alert: OutboxPublisherStuck
+        expr: nexusgrid_outbox_pending > 500
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Outbox publisher appears stuck"
+          description: "More than 500 unpublished outbox events for 5 minutes."
+
+  - name: nexusgrid.inventory
+    rules:
+      - alert: LowInventoryReservationSuccess
+        expr: >
+          rate(nexusgrid_inventory_reservations_failed_total[5m])
+          / (rate(nexusgrid_inventory_reservations_success_total[5m]) + rate(nexusgrid_inventory_reservations_failed_total[5m])) > 0.3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High inventory reservation failure rate"
+          description: "More than 30% of inventory reservations are failing — possible stock exhaustion."
+
+  - name: nexusgrid.payments
+    rules:
+      - alert: HighPaymentDeclineRate
+        expr: >
+          rate(nexusgrid_payments_declined_total[5m])
+          / (rate(nexusgrid_payments_approved_total[5m]) + rate(nexusgrid_payments_declined_total[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High payment decline rate"
+          description: "More than 50% of payments are being declined."
+
+  - name: nexusgrid.jvm
+    rules:
+      - alert: JvmMemoryHigh
+        expr: >
+          jvm_memory_used_bytes{area="heap"}
+          / jvm_memory_max_bytes{area="heap"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM heap usage high on {{ $labels.application }}"
+          description: "Heap usage > 85% for 5 minutes."

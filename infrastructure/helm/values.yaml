@@ -1,0 +1,70 @@
+global:
+  namespace: nexusgrid
+  imageRegistry: nexusgrid
+  imageTag: 1.0.0
+  kafkaBroker: kafka:9092
+  redisHost: redis
+  keycloakIssuerUri: http://keycloak:8080/realms/nexusgrid
+
+dbCredentials:
+  existingSecret: nexusgrid-db-credentials
+
+services:
+  order:
+    name: order-service
+    port: 8081
+    dbHost: order-db
+    replicas: 2
+    resources:
+      requests: { cpu: 250m, memory: 512Mi }
+      limits:   { cpu: "1",  memory: 1Gi }
+    hpa:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      cpuTargetPercent: 70
+  inventory:
+    name: inventory-service
+    port: 8082
+    dbHost: inventory-db
+    replicas: 2
+    resources:
+      requests: { cpu: 250m, memory: 512Mi }
+      limits:   { cpu: "1",  memory: 1Gi }
+    hpa:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      cpuTargetPercent: 70
+  payment:
+    name: payment-service
+    port: 8083
+    dbHost: payment-db
+    replicas: 2
+    resources:
+      requests: { cpu: 200m, memory: 384Mi }
+      limits:   { cpu: 800m, memory: 768Mi }
+    hpa:
+      enabled: false
+  notification:
+    name: notification-service
+    port: 8084
+    replicas: 1
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits:   { cpu: 500m, memory: 512Mi }
+    hpa:
+      enabled: false
+  gateway:
+    name: api-gateway
+    port: 8080
+    replicas: 2
+    resources:
+      requests: { cpu: 250m, memory: 512Mi }
+      limits:   { cpu: "1",  memory: 1Gi }
+    hpa:
+      enabled: false
+
+probes:
+  initialDelaySeconds: 20
+  periodSeconds: 10

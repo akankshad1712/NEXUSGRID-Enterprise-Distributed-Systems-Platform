@@ -1,0 +1,135 @@
+name: NEXUSGRID CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & Test (Java 21)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and run unit tests
+        run: mvn --batch-mode --no-transfer-progress clean verify
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: '**/target/surefire-reports/**'
+          retention-days: 7
+
+  static-analysis:
+    name: Static Code Analysis (SpotBugs + PMD)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run PMD + SpotBugs
+        run: >
+          mvn --batch-mode --no-transfer-progress compile
+          pmd:pmd spotbugs:spotbugs
+          -DskipTests
+        continue-on-error: true   # report-only gate until thresholds are tuned
+      - name: Upload analysis results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-analysis
+          path: '**/target/pmd.xml'
+          retention-days: 7
+
+  dependency-scan:
+    name: Dependency Vulnerability Scan (OWASP Dependency-Check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run OWASP Dependency-Check
+        run: >
+          mvn --batch-mode --no-transfer-progress
+          org.owasp:dependency-check-maven:12.1.0:check
+          -DskipTests
+          -DfailOnError=false
+        continue-on-error: true
+      - name: Upload dependency-check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-check-report
+          path: '**/target/dependency-check-report.html'
+          retention-days: 7
+
+  docker-images:
+    name: Build & Scan Images
+    runs-on: ubuntu-latest
+    needs: [ build-and-test ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        service: [ order-service, inventory-service, payment-service, notification-service, api-gateway ]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image (no push — publish requires registry secrets)
+        run: >
+          docker build
+          -f apps/${{ matrix.service }}/Dockerfile
+          -t nexusgrid/${{ matrix.service }}:1.0.0
+          .
+
+      - name: Trivy filesystem scan of Dockerfiles and configs
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: infrastructure/
+          severity: HIGH,CRITICAL
+          exit-code: '0'   # report-only gate
+
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: nexusgrid/${{ matrix.service }}:1.0.0
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+
+  k8s-validate:
+    name: Validate Kubernetes Manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform
+        run: |
+          curl -sfL https://github.com/yannh/kubeconform/releases/download/v0.6.3/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+      - name: Validate manifests
+        run: |
+          kubeconform -strict -summary \
+            -ignore-missing-schemas \
+            infrastructure/kubernetes/*.yaml
+      - name: Validate Helm chart templates
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+          helm template nexusgrid infrastructure/helm > /tmp/rendered.yaml
+          kubeconform -strict -summary -ignore-missing-schemas /tmp/rendered.yaml

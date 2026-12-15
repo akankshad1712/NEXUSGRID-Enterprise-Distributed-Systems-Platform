@@ -1,0 +1,13 @@
+# Keep Docker build contexts small for the multi-service image builds.
+**/target/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+.git/
+.github/
+docs/
+testing/
+infrastructure/
+**/*.log
+.env
+replica-data/

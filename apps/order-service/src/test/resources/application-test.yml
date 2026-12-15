@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:nexusgrid_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=VALUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  kafka:
+    bootstrap-servers: localhost:9999   # embedded Kafka overrides in @EmbeddedKafka tests
+  data:
+    redis:
+      host: localhost
+      port: 6370    # Redis not used in unit tests; connection failure silenced
+  cache:
+    type: none
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:9999/realms/nexusgrid   # never called in unit tests
+
+nexusgrid:
+  security:
+    disabled: true    # disable JWT for slice tests
+  outbox:
+    publish-interval-ms: 99999999   # prevent scheduler running during unit tests
+
+logging:
+  level:
+    com.nexusgrid: DEBUG
+    org.springframework.kafka: ERROR

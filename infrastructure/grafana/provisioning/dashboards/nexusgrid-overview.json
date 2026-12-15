@@ -1,0 +1,90 @@
+{
+  "uid": "nexusgrid-overview",
+  "title": "NEXUSGRID — Platform Overview",
+  "tags": ["nexusgrid"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Services Up",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "targets": [{
+        "expr": "count(up{job=~\"order-service|inventory-service|payment-service|notification-service|api-gateway\"} == 1)",
+        "legendFormat": "Up"
+      }],
+      "options": { "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "thresholds": { "steps": [{"color": "red","value": 0},{"color": "yellow","value": 3},{"color": "green","value": 5}] } } }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Services Down",
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "targets": [{
+        "expr": "count(up{job=~\"order-service|inventory-service|payment-service|notification-service|api-gateway\"} == 0) OR vector(0)",
+        "legendFormat": "Down"
+      }],
+      "options": { "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "thresholds": { "steps": [{"color": "green","value": 0},{"color": "red","value": 1}] } } }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Outbox Pending",
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "expr": "nexusgrid_outbox_pending", "legendFormat": "Pending" }],
+      "fieldConfig": { "defaults": { "thresholds": { "steps": [{"color": "green","value": 0},{"color": "yellow","value": 50},{"color": "red","value": 100}] } } }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "HTTP Request Rate (req/s)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [{
+        "expr": "sum by (application) (rate(http_server_requests_seconds_count[1m]))",
+        "legendFormat": "{{ application }}"
+      }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "HTTP P95 Latency (ms)",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [{
+        "expr": "histogram_quantile(0.95, sum by (application, le) (rate(http_server_requests_seconds_bucket[1m]))) * 1000",
+        "legendFormat": "{{ application }} p95"
+      }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Orders Created / min",
+      "gridPos": { "x": 0, "y": 12, "w": 8, "h": 6 },
+      "targets": [{ "expr": "rate(nexusgrid_orders_created_total[1m]) * 60", "legendFormat": "created/min" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Inventory Reservation Rate",
+      "gridPos": { "x": 8, "y": 12, "w": 8, "h": 6 },
+      "targets": [
+        { "expr": "rate(nexusgrid_inventory_reservations_success_total[1m]) * 60", "legendFormat": "success/min" },
+        { "expr": "rate(nexusgrid_inventory_reservations_failed_total[1m]) * 60", "legendFormat": "failed/min" }
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Payment Approval Rate",
+      "gridPos": { "x": 16, "y": 12, "w": 8, "h": 6 },
+      "targets": [
+        { "expr": "rate(nexusgrid_payments_approved_total[1m]) * 60", "legendFormat": "approved/min" },
+        { "expr": "rate(nexusgrid_payments_declined_total[1m]) * 60", "legendFormat": "declined/min" }
+      ]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "JVM Heap Usage (%)",
+      "gridPos": { "x": 0, "y": 18, "w": 12, "h": 6 },
+      "targets": [{
+        "expr": "jvm_memory_used_bytes{area=\"heap\"} / jvm_memory_max_bytes{area=\"heap\"} * 100",
+        "legendFormat": "{{ application }}"
+      }],
+      "fieldConfig": { "defaults": { "unit": "percent" } }
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "HTTP 5xx Error Rate",
+      "gridPos": { "x": 12, "y": 18, "w": 12, "h": 6 },
+      "targets": [{
+        "expr": "sum by (application) (rate(http_server_requests_seconds_count{status=~\"5..\"}[1m]))",
+        "legendFormat": "{{ application }} errors/s"
+      }]
+    }
+  ]
+}

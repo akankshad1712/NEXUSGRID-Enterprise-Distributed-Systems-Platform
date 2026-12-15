@@ -1,0 +1,34 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:inventory_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=VALUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  kafka:
+    bootstrap-servers: localhost:9999
+  data:
+    redis:
+      host: localhost
+      port: 6370
+  cache:
+    type: none
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:9999/realms/nexusgrid
+
+nexusgrid:
+  security:
+    disabled: true
+logging:
+  level:
+    com.nexusgrid: DEBUG

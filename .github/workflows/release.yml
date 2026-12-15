@@ -1,0 +1,28 @@
+name: NEXUSGRID Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  publish-artifacts:
+    name: Publish JAR artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build all modules
+        run: mvn --batch-mode --no-transfer-progress clean package -DskipTests
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            apps/*/target/*-1.0.0-SNAPSHOT.jar
+            libraries/common-events/target/common-events-1.0.0-SNAPSHOT.jar
