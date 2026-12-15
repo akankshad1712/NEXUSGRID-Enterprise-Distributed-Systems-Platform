@@ -11,13 +11,6 @@ the engineering capabilities of a distributed-systems backend role: reliability,
 high availability, fault tolerance, event-driven architecture, observability and
 infrastructure automation.
 
-> Engineering honesty: every claim in this README is backed by code and automated tests in
-> this repository. Items that require external execution (k6 runs, Toxiproxy drills,
-> PostgreSQL replication failover) ship with ready-to-run procedures and result templates
-> under `docs/benchmarks/`; run them yourself and paste measured numbers — they are not
-> pre-filled.
-
----
 
 ## Architecture at a glance
 
